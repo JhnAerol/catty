@@ -6,6 +6,7 @@ using Catty.Services;
 using Brush = System.Windows.Media.Brush;
 using Brushes = System.Windows.Media.Brushes;
 using Color = System.Windows.Media.Color;
+using Forms = System.Windows.Forms;
 using MessageBox = System.Windows.MessageBox;
 
 namespace Catty.Views;
@@ -48,6 +49,50 @@ public partial class SettingsWindow : Window
 
         WalkingCheck.IsChecked = s.WalkingEnabled;
         SoundCheck.IsChecked = s.SoundEnabled;
+        AutoStartCheck.IsChecked = s.AutoStartNextSession;
+        StrictModeCheck.IsChecked = s.StrictFocusMode;
+        FullscreenPauseCheck.IsChecked = s.AutoPauseOnFullscreen;
+        HealthCheck.IsChecked = s.HealthRemindersEnabled;
+        IdlePauseCheck.IsChecked = s.AutoPauseOnIdle;
+        HotkeysCheck.IsChecked = s.GlobalHotkeysEnabled;
+        StartupCheck.IsChecked = StartupService.IsEnabled();
+
+        SitePassBox.Text = s.DailySitePassMinutes.ToString();
+        HealthMinBox.Text = s.HealthReminderMinutes.ToString();
+        IdleMinBox.Text = s.IdlePauseMinutes.ToString();
+
+        MonitorCombo.Items.Clear();
+        MonitorCombo.Items.Add(new System.Windows.Controls.ComboBoxItem { Content = "Primary", Tag = "Primary" });
+        MonitorCombo.Items.Add(new System.Windows.Controls.ComboBoxItem { Content = "All Screens", Tag = "All" });
+        var screens = Forms.Screen.AllScreens;
+        for (int i = 0; i < screens.Length; i++)
+        {
+            MonitorCombo.Items.Add(new System.Windows.Controls.ComboBoxItem
+            {
+                Content = $"Display {i + 1} ({screens[i].Bounds.Width}x{screens[i].Bounds.Height})",
+                Tag = i.ToString()
+            });
+        }
+        MonitorCombo.SelectedIndex = 0;
+        foreach (System.Windows.Controls.ComboBoxItem item in MonitorCombo.Items)
+        {
+            if (string.Equals(item.Tag?.ToString(), s.MonitorMode, StringComparison.OrdinalIgnoreCase))
+            {
+                MonitorCombo.SelectedItem = item;
+                break;
+            }
+        }
+
+        foreach (System.Windows.Controls.ComboBoxItem item in AmbientCombo.Items)
+        {
+            if (string.Equals(item.Content?.ToString(), s.AmbientSound, StringComparison.OrdinalIgnoreCase))
+            {
+                AmbientCombo.SelectedItem = item;
+                break;
+            }
+        }
+        if (AmbientCombo.SelectedItem == null && AmbientCombo.Items.Count > 0)
+            AmbientCombo.SelectedIndex = 0;
 
         BlockedDomainsBox.Text = string.Join(Environment.NewLine, s.BlockedDomains);
         AllowedKeywordsBox.Text = string.Join(Environment.NewLine, s.AllowedKeywords);
@@ -97,6 +142,23 @@ public partial class SettingsWindow : Window
         updated.PetScale = Math.Round(ScaleSlider.Value, 2);
         updated.WalkingEnabled = WalkingCheck.IsChecked == true;
         updated.SoundEnabled = SoundCheck.IsChecked == true;
+        updated.AutoStartNextSession = AutoStartCheck.IsChecked == true;
+        updated.StrictFocusMode = StrictModeCheck.IsChecked == true;
+        updated.AutoPauseOnFullscreen = FullscreenPauseCheck.IsChecked == true;
+        updated.HealthRemindersEnabled = HealthCheck.IsChecked == true;
+        updated.AutoPauseOnIdle = IdlePauseCheck.IsChecked == true;
+        updated.GlobalHotkeysEnabled = HotkeysCheck.IsChecked == true;
+        updated.LaunchAtStartup = StartupCheck.IsChecked == true;
+        StartupService.SetEnabled(updated.LaunchAtStartup);
+
+        if (int.TryParse(SitePassBox.Text, out var spMin)) updated.DailySitePassMinutes = Math.Clamp(spMin, 0, 180);
+        if (int.TryParse(HealthMinBox.Text, out var hMin)) updated.HealthReminderMinutes = Math.Clamp(hMin, 5, 120);
+        if (int.TryParse(IdleMinBox.Text, out var iMin)) updated.IdlePauseMinutes = Math.Clamp(iMin, 1, 60);
+
+        if (MonitorCombo.SelectedItem is System.Windows.Controls.ComboBoxItem mItem && mItem.Tag is string tag)
+            updated.MonitorMode = tag;
+        if (AmbientCombo.SelectedItem is System.Windows.Controls.ComboBoxItem aItem && aItem.Content is string sound)
+            updated.AmbientSound = sound;
 
         updated.BlockedDomains = BlockedDomainsBox.Text
             .Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)

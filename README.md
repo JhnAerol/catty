@@ -5,11 +5,21 @@ A lightweight Windows desktop productivity cat built with **C# WPF (.NET 10)** a
 Catty patrols your Windows taskbar, holds a floating Pomodoro focus timer, calls out distractions with speech bubbles, and jumps up to swat closed distracting browser tabs after a short warning countdown.
 
 ## Features
-- **Roaming tabby cat**: Transparent, always-on-top, click-through overlay that walks and sits along the top edge of your taskbar.
-- **Floating Pomodoro card**: Countdown timer, progress bar, `Focus` / `Break` modes, start/pause/reset/skip, and a **compact timer pill** (`—` / `⤢`) that stays draggable while Catty keeps roaming.
-- **Warning before swatting**: Shows a countdown speech bubble (default `3s`, e.g., `YouTube again? (3s)`) before jumping toward the tab bar to close the distracting tab. Switching away cancels the swat.
-- **Brave extension bridge**: Manifest V3 extension connects over `ws://127.0.0.1:47321/` for exact URL matching and single-tab closing. Includes a built-in Win32 window-title fallback when the extension isn't connected.
-- **Customizable settings**: Blocked domains, allowed keywords, work hours, timer durations, warning delay, cat size, walking toggle, and sound cues.
+- **Roaming tabby cat**: Transparent, always-on-top, click-through overlay that walks and sits along the top edge of your taskbar (supports Primary, specific display, or All Screens).
+- **Floating Pomodoro card**: Countdown timer, progress bar, `Focus` / `Break` modes, start/pause/reset/skip, auto-start next session, and a draggable **compact timer pill** (`—` / `⤢`) while Catty keeps roaming.
+- **Tasks & Quick Capture**: Active focus task displayed on the timer card, mini To-Do list window (`Ctrl+Alt+C`), and **+2 treats** when you complete a task.
+- **Focus Stats & Streaks**: Daily dashboard with focused minutes, completed Pomodoros, distractions resisted, tabs swatted, mood, treats, streak tracking, and a 7-day bar chart (plus a Daily Summary bubble).
+- **Smarter distraction control**: Warning countdown speech bubble with per-site custom messages before swatting tabs closed, **Strict Focus Mode**, **Daily Site Pass** (5-min pass from a daily budget), and **fullscreen/gaming/meeting auto-pause**.
+- **Health & idle awareness**: Micro-break tips (hydration, 20-20-20 eyes, posture) and automatic idle timer pause/resume.
+- **Ambient focus audio**: Built-in looping **Rain**, **Cat Purr**, and **Soft Hum** generators (no external audio files needed).
+- **Windows integration**: Launch at startup toggle, global keyboard shortcuts, system tray controls, and a Brave Manifest V3 companion extension (with Win32 fallback).
+
+## Global Hotkeys
+- `Ctrl+Alt+P` — Start / Pause Focus Timer
+- `Ctrl+Alt+M` — Toggle Compact Timer Pill
+- `Ctrl+Alt+S` — Snooze 5 minutes
+- `Ctrl+Alt+H` — Hide / Show Catty
+- `Ctrl+Alt+C` — Open Focus Tasks / Quick Capture
 
 ## Requirements
 - Windows 10/11

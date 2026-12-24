@@ -106,7 +106,57 @@
                 </StackPanel>
 
                 <CheckBox x:Name="WalkingCheck" Content="Cat patrols along the taskbar" Margin="0,2,0,6"/>
-                <CheckBox x:Name="SoundCheck" Content="Play soft sound cues (warning / swat / timer)" Margin="0,0,0,12"/>
+                <CheckBox x:Name="SoundCheck" Content="Play soft sound cues (warning / swat / timer)" Margin="0,0,0,6"/>
+                <CheckBox x:Name="AutoStartCheck" Content="Auto-start next Focus / Break session" Margin="0,0,0,6"/>
+                <CheckBox x:Name="StrictModeCheck" Content="Strict Focus Mode (locks pause / snooze / quit during Focus)" Margin="0,0,0,6"/>
+                <CheckBox x:Name="FullscreenPauseCheck" Content="Auto-pause during fullscreen apps, games, or meetings" Margin="0,0,0,6"/>
+                <CheckBox x:Name="HealthCheck" Content="Health micro-break reminders (water, eyes, posture)" Margin="0,0,0,6"/>
+                <CheckBox x:Name="IdlePauseCheck" Content="Auto-pause Focus timer when idle" Margin="0,0,0,6"/>
+                <CheckBox x:Name="HotkeysCheck" Content="Global hotkeys (Ctrl+Alt+P/M/S/H/C)" Margin="0,0,0,6"/>
+                <CheckBox x:Name="StartupCheck" Content="Launch Catty at Windows startup" Margin="0,0,0,12"/>
+
+                <Grid Margin="0,0,0,12">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="10"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="10"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Grid.Column="0">
+                        <TextBlock Text="Site Pass/day (m)" FontSize="11.5" Foreground="#5A524A" Margin="0,0,0,3"/>
+                        <TextBox x:Name="SitePassBox" Padding="6,4"/>
+                    </StackPanel>
+                    <StackPanel Grid.Column="2">
+                        <TextBlock Text="Health Tip (m)" FontSize="11.5" Foreground="#5A524A" Margin="0,0,0,3"/>
+                        <TextBox x:Name="HealthMinBox" Padding="6,4"/>
+                    </StackPanel>
+                    <StackPanel Grid.Column="4">
+                        <TextBlock Text="Idle Pause (m)" FontSize="11.5" Foreground="#5A524A" Margin="0,0,0,3"/>
+                        <TextBox x:Name="IdleMinBox" Padding="6,4"/>
+                    </StackPanel>
+                </Grid>
+
+                <Grid Margin="0,0,0,12">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="12"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Grid.Column="0">
+                        <TextBlock Text="Monitor Patrol Area" FontSize="12" Foreground="#5A524A" Margin="0,0,0,3"/>
+                        <ComboBox x:Name="MonitorCombo" Padding="6,4"/>
+                    </StackPanel>
+                    <StackPanel Grid.Column="2">
+                        <TextBlock Text="Ambient Focus Audio" FontSize="12" Foreground="#5A524A" Margin="0,0,0,3"/>
+                        <ComboBox x:Name="AmbientCombo" Padding="6,4">
+                            <ComboBoxItem Content="Off"/>
+                            <ComboBoxItem Content="Rain"/>
+                            <ComboBoxItem Content="Purr"/>
+                            <ComboBoxItem Content="Hum"/>
+                        </ComboBox>
+                    </StackPanel>
+                </Grid>
 
                 <TextBlock Text="Blocked Domains (one per line)" FontSize="12" FontWeight="SemiBold" Foreground="#3A332C" Margin="0,0,0,3"/>
                 <TextBox x:Name="BlockedDomainsBox"

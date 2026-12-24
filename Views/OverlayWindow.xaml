@@ -63,6 +63,20 @@
                                 Click="MinimizeBtn_Click"/>
                     </Grid>
 
+                    <!-- Current Focus Task (hidden in compact mode) -->
+                    <TextBlock x:Name="CurrentTaskText"
+                               Text=""
+                               Visibility="Collapsed"
+                               FontFamily="Segoe UI"
+                               FontSize="11.5"
+                               Foreground="#6A6158"
+                               TextTrimming="CharacterEllipsis"
+                               HorizontalAlignment="Center"
+                               Margin="4,0,4,4"
+                               Cursor="Hand"
+                               ToolTip="Click to open Focus Tasks"
+                               MouseLeftButtonDown="CurrentTaskText_MouseLeftButtonDown"/>
+
                     <!-- Progress Bar (hidden in compact mode) -->
                     <Border x:Name="ProgressTrack"
                             Height="8"
@@ -169,11 +183,16 @@
 
             <Grid.ContextMenu>
                 <ContextMenu>
-                    <MenuItem Header="Start / Pause Timer" Click="MenuToggleTimer_Click"/>
+                    <MenuItem Header="Start / Pause Timer (Ctrl+Alt+P)" Click="MenuToggleTimer_Click"/>
                     <MenuItem Header="Reset Timer" Click="MenuResetTimer_Click"/>
-                    <MenuItem Header="Show / Hide Pomodoro Card" Click="MenuToggleCard_Click"/>
+                    <MenuItem Header="Focus Tasks... (Ctrl+Alt+C)" Click="MenuTasks_Click"/>
+                    <MenuItem Header="Focus Stats..." Click="MenuStats_Click"/>
+                    <MenuItem Header="Daily Summary Bubble" Click="MenuSummary_Click"/>
                     <Separator/>
-                    <MenuItem Header="Snooze 5 Minutes" Click="MenuSnooze5_Click"/>
+                    <MenuItem Header="Show / Hide Pomodoro Card" Click="MenuToggleCard_Click"/>
+                    <MenuItem Header="Compact Timer Pill (Ctrl+Alt+M)" Click="MenuCompactPill_Click"/>
+                    <MenuItem Header="Grant 5-Min Site Pass" Click="MenuSitePass_Click"/>
+                    <MenuItem Header="Snooze 5 Minutes (Ctrl+Alt+S)" Click="MenuSnooze5_Click"/>
                     <MenuItem Header="Test Tab-Swat Jump" Click="MenuDemoSwat_Click"/>
                     <Separator/>
                     <MenuItem Header="Settings..." Click="MenuSettings_Click"/>

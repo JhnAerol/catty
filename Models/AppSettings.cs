@@ -13,6 +13,36 @@ public sealed class AppSettings
     public int FocusMinutes { get; set; } = 25;
     public int BreakMinutes { get; set; } = 5;
     public int WarningSeconds { get; set; } = 3;
+    public bool AutoStartNextSession { get; set; } = false;
+
+    // Smarter distraction control
+    public bool StrictFocusMode { get; set; } = false;
+    public int DailySitePassMinutes { get; set; } = 15;
+    public bool AutoPauseOnFullscreen { get; set; } = true;
+
+    // Health & idle
+    public bool HealthRemindersEnabled { get; set; } = true;
+    public int HealthReminderMinutes { get; set; } = 20;
+    public bool AutoPauseOnIdle { get; set; } = true;
+    public int IdlePauseMinutes { get; set; } = 5;
+
+    // Quality of life
+    public bool LaunchAtStartup { get; set; } = false;
+    public bool GlobalHotkeysEnabled { get; set; } = true;
+    public string MonitorMode { get; set; } = "Primary"; // "Primary", "All", or screen index "0","1",...
+    public string AmbientSound { get; set; } = "Off";    // "Off", "Rain", "Purr", "Hum"
+
+    public Dictionary<string, string> CustomSiteMessages { get; set; } = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["youtube"] = "Another rabbit hole?",
+        ["reddit"] = "Back to earth, hooman.",
+        ["tiktok"] = "No doomscrolling!",
+        ["instagram"] = "Focus beats reels.",
+        ["x"] = "Still arguing online?",
+        ["twitter"] = "Still arguing online?",
+        ["twitch"] = "Stream can wait.",
+        ["netflix"] = "Binge after work!"
+    };
 
     public double PetScale { get; set; } = 1.0;
     public bool WalkingEnabled { get; set; } = true;
@@ -160,6 +190,14 @@ public sealed class AppSettings
         };
     }
 
+    public string GetCustomSiteMessage(string siteName)
+    {
+        var key = siteName.Split(' ', '.', '/')[0].ToLowerInvariant();
+        if (CustomSiteMessages.TryGetValue(key, out var msg) && !string.IsNullOrWhiteSpace(msg))
+            return msg;
+        return "again?";
+    }
+
     public AppSettings Clone()
     {
         return new AppSettings
@@ -172,6 +210,19 @@ public sealed class AppSettings
             FocusMinutes = FocusMinutes,
             BreakMinutes = BreakMinutes,
             WarningSeconds = WarningSeconds,
+            AutoStartNextSession = AutoStartNextSession,
+            StrictFocusMode = StrictFocusMode,
+            DailySitePassMinutes = DailySitePassMinutes,
+            AutoPauseOnFullscreen = AutoPauseOnFullscreen,
+            HealthRemindersEnabled = HealthRemindersEnabled,
+            HealthReminderMinutes = HealthReminderMinutes,
+            AutoPauseOnIdle = AutoPauseOnIdle,
+            IdlePauseMinutes = IdlePauseMinutes,
+            LaunchAtStartup = LaunchAtStartup,
+            GlobalHotkeysEnabled = GlobalHotkeysEnabled,
+            MonitorMode = MonitorMode,
+            AmbientSound = AmbientSound,
+            CustomSiteMessages = new Dictionary<string, string>(CustomSiteMessages, StringComparer.OrdinalIgnoreCase),
             PetScale = PetScale,
             WalkingEnabled = WalkingEnabled,
             SoundEnabled = SoundEnabled,

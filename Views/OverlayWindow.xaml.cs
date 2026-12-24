@@ -11,6 +11,7 @@ using Catty.Services;
 using Brush = System.Windows.Media.Brush;
 using Brushes = System.Windows.Media.Brushes;
 using Color = System.Windows.Media.Color;
+using Forms = System.Windows.Forms;
 using Point = System.Windows.Point;
 using Timer = System.Windows.Threading.DispatcherTimer;
 
@@ -30,6 +31,8 @@ public partial class OverlayWindow : Window
     private readonly SettingsService _settings;
     private readonly SoundService _sound;
     private readonly BrowserBridgeServer _bridge;
+    private readonly ProductivityService _productivity;
+    private readonly AmbientAudioService _ambientAudio;
 
     // Sprites
     private BitmapImage? _sprSit;
@@ -79,6 +82,21 @@ public partial class OverlayWindow : Window
     private double _pendingTargetXFraction = 0.5;
     private double _warningRemainingSec;
     private int _lastDisplayedWarningSec = -1;
+    private string _sitePassKey = string.Empty;
+    private DateTime _sitePassUntil = DateTime.MinValue;
+    private bool _pausedByIdle;
+    private int _healthTickSeconds;
+    private int _healthMessageIndex;
+    private int _saveFocusSecondsAccum;
+    private bool _isFullscreenPaused;
+
+    private static readonly string[] HealthTips =
+    [
+        "Hydration check! Sip some water.",
+        "20-20-20 rule: look 20ft away!",
+        "Stretch your shoulders & neck.",
+        "Posture check, hooman!"
+    ];
 
     // Jump arc animation
     private double _jumpProgress;
@@ -96,12 +114,19 @@ public partial class OverlayWindow : Window
     private static readonly Brush AccentOrange = new SolidColorBrush(Color.FromRgb(226, 118, 22));
     private static readonly Brush DarkText = new SolidColorBrush(Color.FromRgb(30, 30, 30));
 
-    public OverlayWindow(SettingsService settings, SoundService sound, BrowserBridgeServer bridge)
+    public OverlayWindow(
+        SettingsService settings,
+        SoundService sound,
+        BrowserBridgeServer bridge,
+        ProductivityService productivity,
+        AmbientAudioService ambientAudio)
     {
         InitializeComponent();
         _settings = settings;
         _sound = sound;
         _bridge = bridge;
+        _productivity = productivity;
+        _ambientAudio = ambientAudio;
 
         LoadSprites();
         FitToWorkArea();
@@ -109,6 +134,7 @@ public partial class OverlayWindow : Window
         _totalSeconds = Math.Max(1, _settings.Current.FocusMinutes) * 60;
         _remainingSeconds = _totalSeconds;
         UpdateTimerUI();
+        UpdateCurrentTaskUI();
 
         // Position cat near bottom-right above taskbar
         _catX = Math.Max(40, Width - 340);
@@ -119,11 +145,12 @@ public partial class OverlayWindow : Window
 
         // Position Pomodoro card near bottom-right, slightly left of corner
         Canvas.SetLeft(TimerGroup, Math.Max(20, Width - 256));
-        Canvas.SetTop(TimerGroup, Math.Max(20, Height - 210));
+        Canvas.SetTop(TimerGroup, Math.Max(20, Height - 220));
 
         // Events
         _bridge.TabUpdated += OnBridgeTabUpdated;
         _settings.SettingsChanged += OnSettingsChanged;
+        _productivity.DataChanged += OnProductivityDataChanged;
         Microsoft.Win32.SystemEvents.DisplaySettingsChanged += OnDisplaySettingsChanged;
 
         // Greet user briefly
@@ -151,11 +178,62 @@ public partial class OverlayWindow : Window
 
     private void FitToWorkArea()
     {
+        var mode = _settings.Current.MonitorMode ?? "Primary";
+        if (string.Equals(mode, "All", StringComparison.OrdinalIgnoreCase))
+        {
+            Left = SystemParameters.VirtualScreenLeft;
+            Top = SystemParameters.VirtualScreenTop;
+            Width = SystemParameters.VirtualScreenWidth;
+            Height = SystemParameters.VirtualScreenHeight - 40;
+            return;
+        }
+
+        if (int.TryParse(mode, out var idx))
+        {
+            var screens = Forms.Screen.AllScreens;
+            if (idx >= 0 && idx < screens.Length)
+            {
+                var waScreen = screens[idx].WorkingArea;
+                var dpi = VisualTreeHelper.GetDpi(this);
+                Left = waScreen.Left / dpi.DpiScaleX;
+                Top = waScreen.Top / dpi.DpiScaleY;
+                Width = waScreen.Width / dpi.DpiScaleX;
+                Height = waScreen.Height / dpi.DpiScaleY;
+                return;
+            }
+        }
+
         var wa = SystemParameters.WorkArea;
         Left = wa.Left;
         Top = wa.Top;
         Width = wa.Width;
         Height = wa.Height;
+    }
+
+    private void OnProductivityDataChanged()
+    {
+        Dispatcher.Invoke(UpdateCurrentTaskUI);
+    }
+
+    private void UpdateCurrentTaskUI()
+    {
+        if (_timerOnlyMode)
+        {
+            CurrentTaskText.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        var task = _productivity.GetCurrentFocusTask();
+        if (task == null)
+        {
+            CurrentTaskText.Visibility = Visibility.Collapsed;
+            CurrentTaskText.Text = string.Empty;
+        }
+        else
+        {
+            CurrentTaskText.Text = "★ " + task.Text;
+            CurrentTaskText.Visibility = Visibility.Visible;
+        }
     }
 
     private void OnDisplaySettingsChanged(object? sender, EventArgs e)
@@ -173,6 +251,7 @@ public partial class OverlayWindow : Window
     {
         Dispatcher.Invoke(() =>
         {
+            FitToWorkArea();
             ApplyScale();
             if (!_timerRunning && !_isBreak)
             {
@@ -180,6 +259,11 @@ public partial class OverlayWindow : Window
                 _remainingSeconds = _totalSeconds;
                 UpdateTimerUI();
             }
+
+            if (_timerRunning && !_isBreak)
+                _ambientAudio.SetMode(s.AmbientSound);
+            else if (s.AmbientSound == "Off")
+                _ambientAudio.SetMode("Off");
         });
     }
 
@@ -227,12 +311,20 @@ public partial class OverlayWindow : Window
 
     #region Enforcement Logic
 
-    private bool IsEnforcementActive()
+    private bool IsEnforcementActive(string? siteName = null)
     {
         var s = _settings.Current;
         if (!s.FocusEnforcementEnabled) return false;
         if (_isBreak) return false;
+        if (_isFullscreenPaused && s.AutoPauseOnFullscreen) return false;
         if (DateTime.Now < _snoozeUntil) return false;
+
+        if (!string.IsNullOrEmpty(siteName) &&
+            DateTime.Now < _sitePassUntil &&
+            string.Equals(_sitePassKey, siteName, StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
 
         if (s.RequireActiveTimerForEnforcement)
             return _timerRunning;
@@ -258,7 +350,7 @@ public partial class OverlayWindow : Window
                 return;
             }
 
-            if (!IsEnforcementActive()) return;
+            if (!IsEnforcementActive(matched)) return;
             if ((DateTime.Now - _lastSwatTime).TotalSeconds < 2.5) return;
 
             BeginDistractionWarning(matched, evt.TabId, evt.TabXFraction, isFallback: false);
@@ -293,6 +385,8 @@ public partial class OverlayWindow : Window
                 CancelWarningWithPraise();
             return;
         }
+        if (!IsEnforcementActive(matched))
+            return;
 
         if ((DateTime.Now - _lastSwatTime).TotalSeconds < 2.5) return;
         BeginDistractionWarning(matched, tabId: null, targetXFraction: 0.48, isFallback: true);
@@ -333,7 +427,8 @@ public partial class OverlayWindow : Window
         _state = CatState.Sitting;
         _stateTimerSec = 3.0;
         UpdateCatVisuals();
-        ShowBubble("Good hooman.", "Back to focus!", 2.5, highlightSecond: false);
+        _productivity.RecordDistractionResisted();
+        ShowBubble("Good hooman.", "+1 treat!", 2.5, highlightSecond: true);
     }
 
     private void UpdateWarningBubble()
@@ -342,9 +437,10 @@ public partial class OverlayWindow : Window
         if (sec == _lastDisplayedWarningSec) return;
         _lastDisplayedWarningSec = sec;
 
+        var custom = _settings.Current.GetCustomSiteMessage(_pendingSiteName);
         BubbleText.Inlines.Clear();
         BubbleText.Inlines.Add(new Run(_pendingSiteName) { Foreground = AccentOrange });
-        BubbleText.Inlines.Add(new Run($" again? ({sec}s)") { Foreground = DarkText });
+        BubbleText.Inlines.Add(new Run($" — {custom} ({sec}s)") { Foreground = DarkText });
 
         SpeechBubble.Visibility = Visibility.Visible;
         _bubbleRemainingSec = Math.Max(_warningRemainingSec + 0.5, 1.5);
@@ -395,7 +491,10 @@ public partial class OverlayWindow : Window
         }
 
         if (closed)
+        {
+            _productivity.RecordTabSwatted();
             ShowBubble("No " + _pendingSiteName, " during focus!", 2.8, highlightSecond: false, highlightFirst: true);
+        }
         else
             ShowBubble("Focus!", "Close that tab.", 2.6, highlightSecond: false);
 
@@ -419,6 +518,9 @@ public partial class OverlayWindow : Window
             if (_bubbleRemainingSec <= 0 && _state != CatState.Warning)
                 SpeechBubble.Visibility = Visibility.Collapsed;
         }
+
+        if (_isFullscreenPaused && _settings.Current.AutoPauseOnFullscreen)
+            return;
 
         if (_draggingCat)
         {
@@ -617,7 +719,72 @@ public partial class OverlayWindow : Window
 
     private void PomodoroTimer_Tick(object? sender, EventArgs e)
     {
+        // Fullscreen / gaming / meeting auto-pause
+        if (_settings.Current.AutoPauseOnFullscreen)
+        {
+            _isFullscreenPaused = SystemStateMonitor.IsFullscreenAppActive();
+        }
+        else
+        {
+            _isFullscreenPaused = false;
+        }
+
+        // Idle detection (auto-pause active focus timer after N idle minutes)
+        if (_settings.Current.AutoPauseOnIdle && _timerRunning && !_isBreak)
+        {
+            var idle = SystemStateMonitor.GetIdleDuration();
+            if (idle.TotalMinutes >= Math.Max(1, _settings.Current.IdlePauseMinutes))
+            {
+                _timerRunning = false;
+                _pausedByIdle = true;
+                _ambientAudio.SetMode("Off");
+                UpdateTimerUI();
+                ShowBubble("Idle detected.", "Timer paused.", 3.5, highlightSecond: false);
+                return;
+            }
+        }
+        else if (_pausedByIdle && SystemStateMonitor.GetIdleDuration().TotalSeconds < 5)
+        {
+            _pausedByIdle = false;
+            _timerRunning = true;
+            if (!_isBreak)
+                _ambientAudio.SetMode(_settings.Current.AmbientSound);
+            UpdateTimerUI();
+            ShowBubble("Welcome back!", "Resuming focus.", 2.5, highlightSecond: true);
+        }
+
+        // Active site pass countdown
+        if (DateTime.Now >= _sitePassUntil && !string.IsNullOrEmpty(_sitePassKey))
+        {
+            _sitePassKey = string.Empty;
+        }
+
         if (!_timerRunning) return;
+
+        // Track focus seconds & periodic persistence
+        if (!_isBreak)
+        {
+            _productivity.RecordFocusSeconds(1);
+            _saveFocusSecondsAccum++;
+            if (_saveFocusSecondsAccum >= 30)
+            {
+                _saveFocusSecondsAccum = 0;
+                _productivity.Save(notify: false);
+            }
+
+            // Health micro-break reminders
+            if (_settings.Current.HealthRemindersEnabled && _settings.Current.HealthReminderMinutes > 0)
+            {
+                _healthTickSeconds++;
+                if (_healthTickSeconds >= _settings.Current.HealthReminderMinutes * 60)
+                {
+                    _healthTickSeconds = 0;
+                    var tip = HealthTips[_healthMessageIndex % HealthTips.Length];
+                    _healthMessageIndex++;
+                    ShowBubble("Break tip:", tip, 4.5, highlightSecond: true);
+                }
+            }
+        }
 
         if (_remainingSeconds > 0)
         {
@@ -627,6 +794,8 @@ public partial class OverlayWindow : Window
         }
 
         _sound.PlayTimerDone();
+        if (!_isBreak)
+            _productivity.RecordPomodoroCompleted();
         SwitchPhase();
     }
 
@@ -635,16 +804,24 @@ public partial class OverlayWindow : Window
         _isBreak = !_isBreak;
         _totalSeconds = Math.Max(1, _isBreak ? _settings.Current.BreakMinutes : _settings.Current.FocusMinutes) * 60;
         _remainingSeconds = _totalSeconds;
+        _healthTickSeconds = 0;
+
+        if (!_settings.Current.AutoStartNextSession)
+            _timerRunning = false;
+
         UpdateTimerUI();
 
         if (_isBreak)
         {
+            _ambientAudio.SetMode("Off");
             _state = CatState.Sleeping;
             UpdateCatVisuals();
-            ShowBubble("Break time!", "Good work.", 4.0, highlightSecond: false, highlightFirst: true);
+            ShowBubble("Break time!", "+5 treats!", 4.0, highlightSecond: true, highlightFirst: true);
         }
         else
         {
+            if (_timerRunning)
+                _ambientAudio.SetMode(_settings.Current.AmbientSound);
             _state = CatState.Sitting;
             _stateTimerSec = 3.0;
             UpdateCatVisuals();
@@ -667,9 +844,23 @@ public partial class OverlayWindow : Window
             : AccentOrange;
     }
 
+    public bool IsStrictLocked => _settings.Current.StrictFocusMode && _timerRunning && !_isBreak;
+
     public void ToggleTimer()
     {
+        if (_timerRunning && IsStrictLocked)
+        {
+            ShowBubble("Strict mode!", "Finish this session.", 2.6, highlightSecond: false, highlightFirst: true);
+            return;
+        }
+
+        _pausedByIdle = false;
         _timerRunning = !_timerRunning;
+        if (_timerRunning && !_isBreak)
+            _ambientAudio.SetMode(_settings.Current.AmbientSound);
+        else
+            _ambientAudio.SetMode("Off");
+
         UpdateTimerUI();
         ShowBubble(_timerRunning ? "Let's focus!" : "Paused.", "", 2.0, highlightSecond: false);
     }
@@ -705,6 +896,7 @@ public partial class OverlayWindow : Window
         {
             // Keep the roaming cat visible; shrink card to a small timer-only pill
             HoldCatImage.Visibility = Visibility.Collapsed;
+            CurrentTaskText.Visibility = Visibility.Collapsed;
             ProgressTrack.Visibility = Visibility.Collapsed;
             TimerActionsRow.Visibility = Visibility.Collapsed;
 
@@ -732,6 +924,7 @@ public partial class OverlayWindow : Window
             HoldCatImage.Visibility = Visibility.Visible;
             ProgressTrack.Visibility = Visibility.Visible;
             TimerActionsRow.Visibility = Visibility.Visible;
+            UpdateCurrentTaskUI();
 
             TimerCard.Width = 216;
             TimerCard.Padding = new Thickness(18, 14, 18, 14);
@@ -758,6 +951,12 @@ public partial class OverlayWindow : Window
 
     public void SnoozeMinutes(int minutes)
     {
+        if (IsStrictLocked)
+        {
+            ShowBubble("Strict mode!", "No snoozing right now.", 2.8, highlightSecond: false, highlightFirst: true);
+            return;
+        }
+
         _snoozeUntil = DateTime.Now.AddMinutes(minutes);
         if (_state == CatState.Warning)
         {
@@ -765,6 +964,73 @@ public partial class OverlayWindow : Window
             UpdateCatVisuals();
         }
         ShowBubble($"Snoozed {minutes}m.", "Nap time...", 3.0, highlightSecond: false);
+    }
+
+    public void GrantSitePassMinutes(int minutes)
+    {
+        if (IsStrictLocked)
+        {
+            ShowBubble("Strict mode!", "No site pass during lock.", 2.8, highlightSecond: false, highlightFirst: true);
+            return;
+        }
+
+        var site = !string.IsNullOrEmpty(_pendingSiteName)
+            ? _pendingSiteName
+            : (!string.IsNullOrEmpty(_lastReportedSite) ? _lastReportedSite : "YouTube");
+
+        var remaining = _productivity.GetSitePassRemainingSeconds(site, _settings.Current.DailySitePassMinutes);
+        if (remaining <= 0)
+        {
+            ShowBubble("Pass used up!", $"{site} budget is 0m.", 3.0, highlightSecond: false, highlightFirst: true);
+            return;
+        }
+
+        int grantSec = Math.Min(minutes * 60, remaining);
+        _sitePassKey = site;
+        _sitePassUntil = DateTime.Now.AddSeconds(grantSec);
+        _productivity.RecordSitePassUsed(site, grantSec);
+
+        if (_state == CatState.Warning)
+        {
+            _state = CatState.Sitting;
+            UpdateCatVisuals();
+        }
+
+        int grantMin = Math.Max(1, grantSec / 60);
+        ShowBubble($"{grantMin}m pass:", site, 3.0, highlightSecond: true);
+    }
+
+    public void ShowDailySummaryBubble()
+    {
+        var summary = _productivity.BuildDailySummaryLine();
+        ShowBubble("Today:", summary, 4.5, highlightSecond: true);
+    }
+
+    public void ToggleVisibility()
+    {
+        if (IsVisible)
+            Hide();
+        else
+            Show();
+    }
+
+    public void OpenTasksWindow()
+    {
+        var win = new QuickTasksWindow(_productivity, item =>
+        {
+            _sound.PlayTimerDone();
+            ShowBubble("Purr! Done:", "+2 treats!", 3.0, highlightSecond: true);
+        });
+        win.Show();
+        win.Activate();
+    }
+
+    public void OpenStatsWindow()
+    {
+        _productivity.Save(notify: false);
+        var win = new StatsWindow(_productivity);
+        win.Show();
+        win.Activate();
     }
 
     public void TriggerDemoSwat()
@@ -848,10 +1114,21 @@ public partial class OverlayWindow : Window
     private void SkipBtn_Click(object sender, RoutedEventArgs e) => SwitchPhase();
     private void MinimizeBtn_Click(object sender, RoutedEventArgs e) => ToggleTimerOnlyMode();
 
+    private void CurrentTaskText_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        e.Handled = true;
+        OpenTasksWindow();
+    }
+
     private void MenuToggleTimer_Click(object sender, RoutedEventArgs e) => ToggleTimer();
     private void MenuResetTimer_Click(object sender, RoutedEventArgs e) => ResetTimer();
+    private void MenuTasks_Click(object sender, RoutedEventArgs e) => OpenTasksWindow();
+    private void MenuStats_Click(object sender, RoutedEventArgs e) => OpenStatsWindow();
+    private void MenuSummary_Click(object sender, RoutedEventArgs e) => ShowDailySummaryBubble();
     private void MenuToggleCard_Click(object sender, RoutedEventArgs e) =>
         SetTimerCardVisible(TimerGroup.Visibility != Visibility.Visible);
+    private void MenuCompactPill_Click(object sender, RoutedEventArgs e) => ToggleTimerOnlyMode();
+    private void MenuSitePass_Click(object sender, RoutedEventArgs e) => GrantSitePassMinutes(5);
     private void MenuSnooze5_Click(object sender, RoutedEventArgs e) => SnoozeMinutes(5);
     private void MenuDemoSwat_Click(object sender, RoutedEventArgs e) => TriggerDemoSwat();
     private void MenuSettings_Click(object sender, RoutedEventArgs e)
@@ -860,7 +1137,15 @@ public partial class OverlayWindow : Window
         win.Show();
         win.Activate();
     }
-    private void MenuQuit_Click(object sender, RoutedEventArgs e) => System.Windows.Application.Current.Shutdown();
+    private void MenuQuit_Click(object sender, RoutedEventArgs e)
+    {
+        if (IsStrictLocked)
+        {
+            ShowBubble("Strict mode!", "Finish focus to quit.", 2.8, highlightSecond: false, highlightFirst: true);
+            return;
+        }
+        System.Windows.Application.Current.Shutdown();
+    }
 
     #endregion
 
@@ -871,7 +1156,9 @@ public partial class OverlayWindow : Window
         _fallbackMonitorTimer.Stop();
         _bridge.TabUpdated -= OnBridgeTabUpdated;
         _settings.SettingsChanged -= OnSettingsChanged;
+        _productivity.DataChanged -= OnProductivityDataChanged;
         Microsoft.Win32.SystemEvents.DisplaySettingsChanged -= OnDisplaySettingsChanged;
+        _productivity.Save(notify: false);
         base.OnClosed(e);
     }
 }
