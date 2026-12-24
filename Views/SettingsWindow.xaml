@@ -1,0 +1,138 @@
+<Window x:Class="Catty.Views.SettingsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Catty Settings"
+        Width="490"
+        Height="610"
+        WindowStartupLocation="CenterScreen"
+        ResizeMode="CanMinimize"
+        Background="#FAF7F2">
+
+    <Grid Margin="20">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <!-- Header -->
+        <StackPanel Grid.Row="0" Margin="0,0,0,14">
+            <TextBlock Text="Catty Settings"
+                       FontSize="22" FontWeight="Bold" Foreground="#241F1A"/>
+            <Border Margin="0,8,0,0" Padding="12,8" CornerRadius="10" Background="#FFFFFF" BorderBrush="#E2DCD3" BorderThickness="1">
+                <DockPanel>
+                    <Button DockPanel.Dock="Right"
+                            Content="Open Brave Extension Folder"
+                            Padding="10,4"
+                            Cursor="Hand"
+                            Background="#F2EBE2"
+                            BorderBrush="#D6CCC0"
+                            BorderThickness="1"
+                            Click="OpenExtensionFolder_Click"/>
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock x:Name="BridgeStatusText"
+                                   Text="Brave Extension: Checking..."
+                                   FontWeight="SemiBold"
+                                   Foreground="#3A332C"/>
+                        <TextBlock Text="Load unpacked at brave://extensions for exact tab swatting"
+                                   FontSize="11.5"
+                                   Foreground="#776E65"/>
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+        </StackPanel>
+
+        <!-- Scrollable Settings -->
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+            <StackPanel Margin="0,0,6,0">
+
+                <CheckBox x:Name="EnforcementCheck"
+                          Content="Enable distracting tab enforcement"
+                          FontWeight="SemiBold" Margin="0,4,0,6"/>
+                <CheckBox x:Name="RequireTimerCheck"
+                          Content="Only enforce when Focus timer is actively running"
+                          Margin="18,0,0,6"/>
+                <CheckBox x:Name="WorkHoursCheck"
+                          Content="Enforce during scheduled work hours"
+                          Margin="18,0,0,6"/>
+                <CheckBox x:Name="FallbackCheck"
+                          Content="Use Windows title fallback when Brave extension is offline"
+                          Margin="18,0,0,12"/>
+
+                <Grid Margin="0,0,0,12">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="12"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Grid.Column="0">
+                        <TextBlock Text="Work Hours Start (HH:mm)" FontSize="12" Foreground="#5A524A" Margin="0,0,0,3"/>
+                        <TextBox x:Name="WorkStartBox" Padding="6,4"/>
+                    </StackPanel>
+                    <StackPanel Grid.Column="2">
+                        <TextBlock Text="Work Hours End (HH:mm)" FontSize="12" Foreground="#5A524A" Margin="0,0,0,3"/>
+                        <TextBox x:Name="WorkEndBox" Padding="6,4"/>
+                    </StackPanel>
+                </Grid>
+
+                <Grid Margin="0,0,0,12">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="10"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="10"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Grid.Column="0">
+                        <TextBlock Text="Focus (min)" FontSize="12" Foreground="#5A524A" Margin="0,0,0,3"/>
+                        <TextBox x:Name="FocusMinBox" Padding="6,4"/>
+                    </StackPanel>
+                    <StackPanel Grid.Column="2">
+                        <TextBlock Text="Break (min)" FontSize="12" Foreground="#5A524A" Margin="0,0,0,3"/>
+                        <TextBox x:Name="BreakMinBox" Padding="6,4"/>
+                    </StackPanel>
+                    <StackPanel Grid.Column="4">
+                        <TextBlock Text="Warning (sec)" FontSize="12" Foreground="#5A524A" Margin="0,0,0,3"/>
+                        <TextBox x:Name="WarningSecBox" Padding="6,4"/>
+                    </StackPanel>
+                </Grid>
+
+                <StackPanel Margin="0,0,0,10">
+                    <DockPanel Margin="0,0,0,2">
+                        <TextBlock Text="Cat Size" FontSize="12" Foreground="#5A524A"/>
+                        <TextBlock x:Name="ScaleLabel" DockPanel.Dock="Right" Text="100%" FontSize="12" Foreground="#5A524A"/>
+                    </DockPanel>
+                    <Slider x:Name="ScaleSlider" Minimum="0.6" Maximum="1.6" TickFrequency="0.1" IsSnapToTickEnabled="True" ValueChanged="ScaleSlider_ValueChanged"/>
+                </StackPanel>
+
+                <CheckBox x:Name="WalkingCheck" Content="Cat patrols along the taskbar" Margin="0,2,0,6"/>
+                <CheckBox x:Name="SoundCheck" Content="Play soft sound cues (warning / swat / timer)" Margin="0,0,0,12"/>
+
+                <TextBlock Text="Blocked Domains (one per line)" FontSize="12" FontWeight="SemiBold" Foreground="#3A332C" Margin="0,0,0,3"/>
+                <TextBox x:Name="BlockedDomainsBox"
+                         AcceptsReturn="True"
+                         Height="110"
+                         VerticalScrollBarVisibility="Auto"
+                         Padding="6,4"
+                         Margin="0,0,0,12"/>
+
+                <TextBlock Text="Allowed Title Keywords (won't close tab if title contains these, one per line)" FontSize="12" FontWeight="SemiBold" Foreground="#3A332C" Margin="0,0,0,3"/>
+                <TextBox x:Name="AllowedKeywordsBox"
+                         AcceptsReturn="True"
+                         Height="72"
+                         VerticalScrollBarVisibility="Auto"
+                         Padding="6,4"
+                         Margin="0,0,0,8"/>
+
+            </StackPanel>
+        </ScrollViewer>
+
+        <!-- Footer Buttons -->
+        <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,14,0,0">
+            <Button Content="Cancel" Width="86" Height="32" Margin="0,0,10,0" Cursor="Hand" Click="Cancel_Click"/>
+            <Button Content="Save" Width="96" Height="32" Cursor="Hand"
+                    Background="#E27616" Foreground="White" FontWeight="SemiBold" BorderThickness="0"
+                    Click="Save_Click"/>
+        </StackPanel>
+    </Grid>
+</Window>

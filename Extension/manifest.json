@@ -1,0 +1,13 @@
+{
+  "manifest_version": 3,
+  "name": "Catty - Tab Watcher for Brave",
+  "version": "1.0.0",
+  "description": "Connects Brave to your Catty desktop productivity cat so it can warn you and swat closed distracting tabs during focus time.",
+  "permissions": [
+    "tabs",
+    "alarms"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  }
+}
