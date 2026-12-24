@@ -6,6 +6,7 @@ public sealed class TodoItem
     public string Text { get; set; } = string.Empty;
     public bool IsCompleted { get; set; }
     public bool IsCurrentFocus { get; set; }
+    public bool RewardClaimed { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.Now;
     public DateTime? CompletedAt { get; set; }
 }

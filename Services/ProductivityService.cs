@@ -104,22 +104,29 @@ public sealed class ProductivityService
         Save();
     }
 
-    public void ToggleTodo(string id)
+    public bool ToggleTodo(string id)
     {
         var item = Data.Todos.FirstOrDefault(t => t.Id == id);
-        if (item == null) return;
+        if (item == null) return false;
 
         item.IsCompleted = !item.IsCompleted;
         item.CompletedAt = item.IsCompleted ? DateTime.Now : null;
 
+        bool newlyRewarded = false;
         if (item.IsCompleted)
         {
-            var today = EnsureToday();
-            today.TasksCompleted++;
-            Data.Treats += 2;
             item.IsCurrentFocus = false;
+            if (!item.RewardClaimed)
+            {
+                var today = EnsureToday();
+                today.TasksCompleted++;
+                Data.Treats += 2;
+                item.RewardClaimed = true;
+                newlyRewarded = true;
+            }
         }
         Save();
+        return newlyRewarded;
     }
 
     public void DeleteTodo(string id)

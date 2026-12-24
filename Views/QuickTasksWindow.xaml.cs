@@ -126,9 +126,8 @@ public partial class QuickTasksWindow : Window
             };
             check.Click += (_, _) =>
             {
-                bool wasDone = item.IsCompleted;
-                _productivity.ToggleTodo(item.Id);
-                if (!wasDone)
+                bool newlyRewarded = _productivity.ToggleTodo(item.Id);
+                if (newlyRewarded)
                     _onTaskCompleted?.Invoke(item);
                 RefreshList();
             };
